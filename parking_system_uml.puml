@@ -1,0 +1,272 @@
+@startuml Parking Automation System Database
+
+!define PRIMARY_KEY(x) <b><color:red>x</color></b>
+!define FOREIGN_KEY(x) <color:blue>x</color>
+
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam roundcorner 10
+skinparam shadowing false
+skinparam defaultFontSize 10
+skinparam packagePadding 20
+
+' Style package names with highlighting
+skinparam package {
+    FontStyle bold
+    FontColor #2C3E50
+    BackgroundColor<<User>> #E8F4F8
+    BackgroundColor<<Vehicle>> #F0F8E8
+    BackgroundColor<<Infrastructure>> #FFF8E8
+    BackgroundColor<<Events>> #F8E8F0
+    BackgroundColor<<Payment>> #E8F0F8
+}
+
+' Style class separators
+skinparam classSeparator {
+    LineColor #4A90E2
+    LineThickness 2
+}
+
+left to right direction
+
+package "**User Management**" <<User>> #E8F4F8 {
+    class User {
+        PRIMARY_KEY(id) : Long
+        username : String
+        email : String
+        password : String
+        firstName : String
+        lastName : String
+        phoneNumber : String
+        role : Enum<Role>
+        createdAt : DateTime
+        updatedAt : DateTime
+        isActive : Boolean
+        ==
+        +authenticate()
+        +hasRole(role : Role) : Boolean
+    }
+
+    enum Role {
+        CLIENT
+        OPERATOR
+        ADMIN
+    }
+}
+
+package "**Vehicle Management**" <<Vehicle>> #F0F8E8 {
+    class Car {
+        PRIMARY_KEY(id) : Long
+        licensePlate : String {unique}
+        make : String
+        model : String
+        color : String
+        year : Integer
+        createdAt : DateTime
+        updatedAt : DateTime
+        ==
+        +isValidPlate() : Boolean
+    }
+
+    class UserCar {
+        PRIMARY_KEY(id) : Long
+        FOREIGN_KEY(userId) : Long
+        FOREIGN_KEY(carId) : Long
+        isPrimary : Boolean
+        registeredAt : DateTime
+        ==
+        +setAsPrimary()
+    }
+}
+
+package "**Parking Infrastructure**" <<Infrastructure>> #FFF8E8 {
+    class ParkingZone {
+        PRIMARY_KEY(id) : Long
+        name : String
+        address : String
+        description : String
+        totalCapacity : Integer
+        hourlyRate : Decimal
+        createdAt : DateTime
+        updatedAt : DateTime
+        isActive : Boolean
+        ==
+        +getAvailablePlaces() : Integer
+        +calculateRevenue(startDate : DateTime, endDate : DateTime) : Decimal
+    }
+
+    class ParkingPlace {
+        PRIMARY_KEY(id) : Long
+        FOREIGN_KEY(zoneId) : Long
+        placeNumber : String
+        placeType : Enum<PlaceType>
+        isReserved : Boolean
+        isHandicapAccessible : Boolean
+        createdAt : DateTime
+        updatedAt : DateTime
+        ==
+        +isAvailable() : Boolean
+        +reserve()
+        +release()
+    }
+
+    enum PlaceType {
+        STANDARD
+        PREMIUM
+        HANDICAP
+        ELECTRIC_CHARGING
+    }
+
+    class Sensor {
+        PRIMARY_KEY(id) : Long
+        FOREIGN_KEY(placeId) : Long
+        sensorCode : String {unique}
+        sensorType : String
+        status : Enum<DeviceStatus>
+        lastMaintenanceDate : DateTime
+        createdAt : DateTime
+        updatedAt : DateTime
+        ==
+        +detectOccupancy() : Boolean
+        +getStatus() : DeviceStatus
+    }
+
+    class Camera {
+        PRIMARY_KEY(id) : Long
+        FOREIGN_KEY(placeId) : Long
+        cameraCode : String {unique}
+        cameraType : String
+        status : Enum<DeviceStatus>
+        ipAddress : String
+        lastMaintenanceDate : DateTime
+        createdAt : DateTime
+        updatedAt : DateTime
+        ==
+        +captureImage() : Image
+        +recordVideo() : Video
+        +getStatus() : DeviceStatus
+    }
+
+    enum DeviceStatus {
+        ACTIVE
+        INACTIVE
+        MAINTENANCE
+        ERROR
+    }
+}
+
+package "**Parking Events**" <<Events>> #F8E8F0 {
+    class ParkingEvent {
+        PRIMARY_KEY(id) : Long
+        FOREIGN_KEY(userId) : Long
+        FOREIGN_KEY(carId) : Long
+        FOREIGN_KEY(placeId) : Long
+        eventType : Enum<EventType>
+        entryTime : DateTime
+        exitTime : DateTime {nullable}
+        duration : Integer {nullable}
+        notes : String {nullable}
+        createdAt : DateTime
+        updatedAt : DateTime
+        ==
+        +calculateDuration() : Integer
+        +completeEvent()
+        +cancelEvent()
+    }
+
+    enum EventType {
+        ENTRY
+        EXIT
+        RESERVATION
+        CANCELLATION
+    }
+}
+
+package "**Payment Management**" <<Payment>> #E8F0F8 {
+    class Payment {
+        PRIMARY_KEY(id) : Long
+        FOREIGN_KEY(eventId) : Long
+        amount : Decimal
+        paymentStatus : Enum<PaymentStatus>
+        paymentMethod : Enum<PaymentMethod>
+        transactionId : String {nullable}
+        processedAt : DateTime {nullable}
+        createdAt : DateTime
+        updatedAt : DateTime
+        ==
+        +processPayment()
+        +refund()
+        +getStatus() : PaymentStatus
+    }
+
+    enum PaymentStatus {
+        PENDING
+        PAID
+        FAILED
+        REFUNDED
+    }
+
+    enum PaymentMethod {
+        CASH
+        CARD
+    }
+}
+
+' Layout: Arrange packages in a clean 2x3 grid
+' Top row: User Management, Vehicle Management
+' Middle row: Parking Infrastructure (centered)
+' Bottom row: Parking Events, Payment Management
+
+User -[hidden]right- Car
+Car -[hidden]down- ParkingZone
+ParkingZone -[hidden]down- ParkingEvent
+ParkingEvent -[hidden]right- Payment
+
+' Additional spacing hints
+User -[hidden]down- ParkingEvent
+Car -[hidden]down- Payment
+
+' Relationships - User Management (avoiding package name overlap)
+User ||--o{ UserCar : "owns"
+Car ||--o{ UserCar : "belongs to"
+
+' Relationships - Parking Infrastructure (avoiding package name overlap)
+ParkingZone ||--o{ ParkingPlace : "contains"
+ParkingPlace ||--|| Sensor : "has"
+ParkingPlace ||--|| Camera : "has"
+
+' Relationships - Parking Events (avoiding package name overlap)
+User ||--o{ ParkingEvent : "creates"
+Car ||--o{ ParkingEvent : "uses"
+ParkingPlace ||--o{ ParkingEvent : "tracks"
+
+' Relationships - Payment (avoiding package name overlap)
+ParkingEvent ||--o| Payment : "has"
+
+' Force relationships to avoid package boundaries
+UserCar -[hidden]down- ParkingZone
+Sensor -[hidden]down- ParkingEvent
+Camera -[hidden]down- Payment
+
+note right of User
+  Роль определяет права доступа:
+  - CLIENT: Может парковаться, просматривать свои события
+  - OPERATOR: Может управлять зонами/местами, просматривать события
+  - ADMIN: Полный доступ к системе
+end note
+
+note right of Payment
+  Платеж обрабатывается отдельно:
+  - Один платеж на событие парковки
+  - Поддерживает методы CASH и CARD
+  - Отслеживает статус транзакции
+end note
+
+note right of ParkingPlace
+  Каждое место имеет:
+  - Один датчик для определения занятости
+  - Одну камеру для безопасности/проверки
+  - Может быть зарезервировано или доступно
+end note
+
+@enduml
