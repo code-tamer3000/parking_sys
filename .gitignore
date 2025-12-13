@@ -43,3 +43,6 @@ wheels/
 .DS_Store
 Thumbs.db
 
+# Uploaded images
+uploads/
+

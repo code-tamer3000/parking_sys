@@ -8,15 +8,36 @@ import websockets
 from datetime import datetime, timezone
 import base64
 import random
+import requests
 
 # Configuration
 SERVER_URL = "ws://localhost:8000"
-SENSOR_CODE = "SENSOR-Z1-P01"
-CAMERA_CODE = "CAM-Z1-P01"
+API_URL = "http://localhost:8000/api"
+SENSOR_CODE = "SENSOR-C-01"  # Matches database format
+CAMERA_CODE = "CAM-C-01"  # Matches database format
 PLACE_ID = 1  # Adjust based on your database
 
 
-async def mock_sensor():
+def get_license_plates():
+    """Получить номерные знаки из базы данных существующих пользователей"""
+    try:
+        # Get all cars
+        response = requests.get(f"{API_URL}/cars")
+        if response.status_code == 200:
+            cars = response.json()
+            license_plates = [car["licensePlate"] for car in cars if car.get("licensePlate")]
+            print(f"Найдено {len(license_plates)} номерных знаков: {license_plates}")
+            return license_plates
+        else:
+            print(f"Ошибка получения автомобилей: {response.status_code}")
+            return []
+    except Exception as e:
+        print(f"Ошибка получения номерных знаков: {e}")
+        # Return default license plates if API is not available
+        return ["A123BC777", "B456DE777", "E789FG777"]
+
+
+async def mock_sensor(license_plates):
     """Mock sensor that detects car entry/exit"""
     uri = f"{SERVER_URL}/ws/sensor/{SENSOR_CODE}"
     
@@ -24,7 +45,7 @@ async def mock_sensor():
         async with websockets.connect(uri) as websocket:
             # Receive connection confirmation
             response = await websocket.recv()
-            print(f"Sensor connected: {response}")
+            print(f"Датчик подключен: {response}")
             
             # Simulate car entry after 2 seconds
             await asyncio.sleep(2)
@@ -37,7 +58,7 @@ async def mock_sensor():
             }
             
             await websocket.send(json.dumps(entry_message))
-            print(f"Sensor sent entry detection: {entry_message}")
+            print(f"Датчик отправил обнаружение въезда: {entry_message}")
             
             # Wait for parking event to be created
             await asyncio.sleep(5)
@@ -53,16 +74,16 @@ async def mock_sensor():
             }
             
             await websocket.send(json.dumps(exit_message))
-            print(f"Sensor sent exit detection: {exit_message}")
+            print(f"Датчик отправил обнаружение выезда: {exit_message}")
             
             # Keep connection alive
             await asyncio.sleep(5)
             
     except Exception as e:
-        print(f"Sensor error: {e}")
+        print(f"Ошибка датчика: {e}")
 
 
-async def mock_camera():
+async def mock_camera(license_plates):
     """Mock camera that sends images when requested"""
     uri = f"{SERVER_URL}/ws/camera/{CAMERA_CODE}"
     
@@ -70,7 +91,7 @@ async def mock_camera():
         async with websockets.connect(uri) as websocket:
             # Receive connection confirmation
             response = await websocket.recv()
-            print(f"Camera connected: {response}")
+            print(f"Камера подключена: {response}")
             
             while True:
                 try:
@@ -79,15 +100,17 @@ async def mock_camera():
                     data = json.loads(message)
                     
                     if data.get("type") == "image_request":
-                        print(f"Camera received image request: {data}")
+                        print(f"Камера получила запрос изображения: {data}")
                         
                         # Simulate image capture delay
                         await asyncio.sleep(1)
                         
-                        # Generate mock image data (base64 encoded)
-                        mock_image = base64.b64encode(
-                            f"Mock image data for {CAMERA_CODE} at {datetime.now(timezone.utc)}".encode()
-                        ).decode('utf-8')
+                        # Select a random license plate from existing users
+                        selected_plate = random.choice(license_plates) if license_plates else "А123БВ777"
+                        
+                        # Generate mock image data with license plate info (base64 encoded)
+                        mock_image_data = f"Mock image data for {CAMERA_CODE} at {datetime.now(timezone.utc)} - License Plate: {selected_plate}"
+                        mock_image = base64.b64encode(mock_image_data.encode()).decode('utf-8')
                         
                         response_message = {
                             "type": "image_response",
@@ -99,7 +122,7 @@ async def mock_camera():
                         }
                         
                         await websocket.send(json.dumps(response_message))
-                        print(f"Camera sent image: {response_message['request_id']}")
+                        print(f"Камера отправила изображение с номерным знаком: {selected_plate}")
                         
                 except asyncio.TimeoutError:
                     # No requests, keep connection alive
@@ -107,23 +130,33 @@ async def mock_camera():
                     await asyncio.sleep(1)
                     
     except Exception as e:
-        print(f"Camera error: {e}")
+        print(f"Ошибка камеры: {e}")
 
 
 async def main():
-    """Run mock sensor and camera"""
-    print("Starting mock sensor and camera clients...")
-    print(f"Server: {SERVER_URL}")
-    print(f"Sensor Code: {SENSOR_CODE}")
-    print(f"Camera Code: {CAMERA_CODE}")
-    print(f"Place ID: {PLACE_ID}")
-    print("\nMake sure the FastAPI server is running!")
-    print("Press Ctrl+C to stop\n")
+    """Запуск симуляции датчика и камеры"""
+    print("Запуск клиентов симуляции датчика и камеры...")
+    print(f"Сервер: {SERVER_URL}")
+    print(f"Код датчика: {SENSOR_CODE}")
+    print(f"Код камеры: {CAMERA_CODE}")
+    print(f"ID места: {PLACE_ID}")
+    print("\nПолучение номерных знаков из базы данных...")
+    
+    # Get license plates from existing users
+    license_plates = get_license_plates()
+    
+    if not license_plates:
+        print("Предупреждение: Номерные знаки не найдены. Используются значения по умолчанию.")
+        license_plates = ["А123БВ777", "В456ГД777", "Е789ЖЗ777"]
+    
+    print(f"Используются номерные знаки: {license_plates}")
+    print("\nУбедитесь, что сервер FastAPI запущен!")
+    print("Нажмите Ctrl+C для остановки\n")
     
     # Run sensor and camera concurrently
     await asyncio.gather(
-        mock_sensor(),
-        mock_camera()
+        mock_sensor(license_plates),
+        mock_camera(license_plates)
     )
 
 
@@ -131,5 +164,5 @@ if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print("\nStopped mock clients")
+        print("\nОстановлены клиенты симуляции")
 

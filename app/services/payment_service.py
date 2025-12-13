@@ -64,18 +64,23 @@ class PaymentService:
             
             # Mock payment processing
             # In production, this would call the actual payment gateway
-            success_rate = 0.95  # 95% success rate for mock
+            success_rate = 0.50  # 50% success rate for mock testing
             
             if random.random() < success_rate:
                 payment.paymentStatus = PaymentStatus.PAID
                 payment.transactionId = PaymentService.generate_transaction_id()
                 payment.processedAt = datetime.now(timezone.utc)
+                db.commit()
+                db.refresh(payment)
+                return payment
             else:
+                # Payment failed - save FAILED status to DB
                 payment.paymentStatus = PaymentStatus.FAILED
-            
-            db.commit()
-            db.refresh(payment)
-            return payment
+                payment.processedAt = datetime.now(timezone.utc)
+                db.commit()
+                db.refresh(payment)
+                # Raise error so frontend knows payment failed
+                raise ValueError("Ошибка обработки платежа. Пожалуйста, попробуйте ещё раз.")
         finally:
             db.close()
     

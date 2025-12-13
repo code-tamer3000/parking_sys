@@ -3,11 +3,25 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from app.database import get_db
-from app.models import Payment
+from app.models import Payment, ParkingEvent, PaymentStatus
 from app.schemas import PaymentCreate, PaymentUpdate, PaymentResponse
 from app.services.payment_service import PaymentService
 
 router = APIRouter()
+
+
+@router.get("/pending/{user_id}", response_model=List[PaymentResponse])
+def get_pending_payments(user_id: int, db: Session = Depends(get_db)):
+    """Get all unpaid (pending or failed) payments for a specific user"""
+    # Join Payment with ParkingEvent to filter by user
+    # Include PENDING and FAILED payments (exclude CANCELLED)
+    unpaid_payments = db.query(Payment).join(
+        ParkingEvent, Payment.eventId == ParkingEvent.id
+    ).filter(
+        ParkingEvent.userId == user_id,
+        Payment.paymentStatus.in_([PaymentStatus.PENDING, PaymentStatus.FAILED])
+    ).order_by(Payment.createdAt.desc()).all()
+    return unpaid_payments
 
 
 @router.post("/", response_model=PaymentResponse)
@@ -25,12 +39,18 @@ def read_payments(
     skip: int = 0,
     limit: int = 100,
     event_id: int = None,
+    user_id: int = None,
     db: Session = Depends(get_db)
 ):
-    """Get all payments, optionally filtered by event"""
+    """Get all payments, optionally filtered by event or user"""
     query = db.query(Payment)
     if event_id:
         query = query.filter(Payment.eventId == event_id)
+    if user_id:
+        # Filter by user through ParkingEvent
+        query = query.join(ParkingEvent, Payment.eventId == ParkingEvent.id).filter(
+            ParkingEvent.userId == user_id
+        )
     payments = query.order_by(Payment.createdAt.desc()).offset(skip).limit(limit).all()
     return payments
 
@@ -46,20 +66,45 @@ def read_payment(payment_id: int, db: Session = Depends(get_db)):
 
 @router.post("/{payment_id}/process", response_model=PaymentResponse)
 async def process_payment(payment_id: int, db: Session = Depends(get_db)):
-    """Process a pending payment"""
+    """Process a pending or failed payment"""
     payment = db.query(Payment).filter(Payment.id == payment_id).first()
     if not payment:
-        raise HTTPException(status_code=404, detail="Payment not found")
+        raise HTTPException(status_code=404, detail="Платёж не найден")
     
-    if payment.paymentStatus.value != "PENDING":
-        raise HTTPException(status_code=400, detail="Payment is not pending")
+    # Allow retry for PENDING or FAILED payments
+    if payment.paymentStatus.value not in ["PENDING", "FAILED"]:
+        raise HTTPException(status_code=400, detail="Платёж уже оплачен или возвращён")
     
-    processed_payment = await PaymentService.process_payment(
-        payment.eventId,
-        payment.amount,
-        payment.paymentMethod
-    )
-    return processed_payment
+    try:
+        processed_payment = await PaymentService.process_payment(
+            payment.eventId,
+            payment.amount,
+            payment.paymentMethod
+        )
+        return processed_payment
+    except ValueError as e:
+        # Payment processing failed - status is now FAILED in DB, user can retry
+        # Refresh payment to get updated status
+        db.refresh(payment)
+        raise HTTPException(status_code=402, detail=str(e))
+
+
+@router.post("/{payment_id}/cancel", response_model=PaymentResponse)
+def cancel_payment(payment_id: int, db: Session = Depends(get_db)):
+    """Cancel a pending or failed payment (only for admin/operator)"""
+    payment = db.query(Payment).filter(Payment.id == payment_id).first()
+    if not payment:
+        raise HTTPException(status_code=404, detail="Платёж не найден")
+    
+    # Only allow canceling PENDING or FAILED payments
+    if payment.paymentStatus.value not in ["PENDING", "FAILED"]:
+        raise HTTPException(status_code=400, detail="Можно отменить только неоплаченные платежи")
+    
+    # Mark as cancelled
+    payment.paymentStatus = PaymentStatus.CANCELLED
+    db.commit()
+    db.refresh(payment)
+    return payment
 
 
 @router.post("/{payment_id}/refund", response_model=PaymentResponse)

@@ -9,6 +9,33 @@ const api = axios.create({
   },
 });
 
+// Add token to requests if available
+api.interceptors.request.use(
+  (config) => {
+    const token = sessionStorage.getItem('token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Handle 401 errors (unauthorized)
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      sessionStorage.removeItem('token');
+      sessionStorage.removeItem('user');
+      window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
+
 // Users API
 export const usersApi = {
   getAll: () => api.get('/users'),
@@ -66,15 +93,46 @@ export const eventsApi = {
 
 // Payments API
 export const paymentsApi = {
-  getAll: (eventId = null) => {
-    const params = eventId ? { event_id: eventId } : {};
+  getAll: (eventId = null, userId = null) => {
+    const params = {};
+    if (eventId) params.event_id = eventId;
+    if (userId) params.user_id = userId;
     return api.get('/payments', { params });
   },
+  getPending: (userId) => api.get(`/payments/pending/${userId}`),
   getById: (id) => api.get(`/payments/${id}`),
   create: (data) => api.post('/payments', data),
   process: (id) => api.post(`/payments/${id}/process`),
+  cancel: (id) => api.post(`/payments/${id}/cancel`),
   refund: (id) => api.post(`/payments/${id}/refund`),
   update: (id, data) => api.put(`/payments/${id}`, data),
+};
+
+// Auth API
+export const authApi = {
+  login: (username, password) => {
+    const params = new URLSearchParams();
+    params.append('username', username);
+    params.append('password', password);
+    return api.post('/auth/login', params, {
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+    });
+  },
+  getMe: () => api.get('/auth/me'),
+  logout: () => {
+    sessionStorage.removeItem('token');
+    sessionStorage.removeItem('user');
+  },
+};
+
+// Places API - with devices
+export const placesApiWithDevices = {
+  getAll: (zoneId = null) => {
+    const params = zoneId ? { zone_id: zoneId } : {};
+    return api.get('/places/with-devices/', { params });
+  },
 };
 
 export default api;

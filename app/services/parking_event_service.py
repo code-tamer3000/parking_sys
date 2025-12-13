@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     ParkingEvent, Car, UserCar, ParkingPlace, ParkingZone,
-    EventType, Payment, PaymentMethod
+    EventType, Payment, PaymentMethod, PaymentStatus
 )
 from app.services.payment_service import PaymentService
 
@@ -71,9 +71,19 @@ class ParkingEventService:
         if not user_id:
             return None
         
-        # Check if place is available
+        # Check if place is available (check for active events instead of isReserved)
         place = db.query(ParkingPlace).filter(ParkingPlace.id == place_id).first()
-        if not place or place.isReserved:
+        if not place:
+            return None
+        
+        # Check if there's already an active event for this place
+        active_event = db.query(ParkingEvent).filter(
+            ParkingEvent.placeId == place_id,
+            ParkingEvent.exitTime.is_(None)
+        ).first()
+        
+        if active_event:
+            # Place is already occupied
             return None
         
         # Create entry event
@@ -85,8 +95,8 @@ class ParkingEventService:
             entryTime=datetime.now(timezone.utc)
         )
         
-        # Mark place as reserved
-        place.isReserved = True
+        # Don't mark place as reserved - use active events to track occupancy instead
+        # place.isReserved = True  # Removed - we track occupancy via active events
         
         db.add(event)
         db.commit()
@@ -119,9 +129,16 @@ class ParkingEventService:
         # Set exit time
         event.exitTime = datetime.now(timezone.utc)
         
-        # Calculate duration
-        duration = (event.exitTime - event.entryTime).total_seconds() / 60  # minutes
-        event.duration = int(duration)
+        # Ensure entryTime is timezone-aware (SQLAlchemy may return naive datetime)
+        entry_time = event.entryTime
+        if entry_time.tzinfo is None:
+            entry_time = entry_time.replace(tzinfo=timezone.utc)
+        
+        # Calculate duration (always calculate, even if very small)
+        duration = (event.exitTime - entry_time).total_seconds() / 60  # minutes
+        # Round to 2 decimal places for precision, but store as integer minutes
+        # For very short durations, we'll round up to at least 1 minute minimum for billing
+        event.duration = max(1, int(round(duration)))  # Minimum 1 minute for billing purposes
         
         # Get hourly rate from zone
         place = db.query(ParkingPlace).filter(ParkingPlace.id == event.placeId).first()
@@ -138,8 +155,8 @@ class ParkingEventService:
             paymentStatus=PaymentStatus.PENDING
         )
         
-        # Release the parking place
-        place.isReserved = False
+        # Don't need to release isReserved - we track occupancy via active events
+        # place.isReserved = False  # Removed - we track occupancy via active events
         
         db.add(payment)
         db.commit()

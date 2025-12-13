@@ -28,7 +28,7 @@ export default function Zones() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-gray-500">Loading zones...</div>
+        <div className="text-gray-500">Загрузка зон...</div>
       </div>
     );
   }
@@ -37,12 +37,12 @@ export default function Zones() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Parking Zones</h1>
-          <p className="mt-2 text-gray-600">Manage parking zones and their configurations</p>
+          <h1 className="text-3xl font-bold text-gray-900">Зоны парковки</h1>
+          <p className="mt-2 text-gray-600">Управление зонами парковки и их настройками</p>
         </div>
         <Button>
           <Plus className="w-4 h-4 mr-2" />
-          Add Zone
+          Добавить зону
         </Button>
       </div>
 
@@ -50,11 +50,11 @@ export default function Zones() {
         <Card>
           <CardContent className="p-12 text-center">
             <MapPin className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">No zones found</h3>
-            <p className="text-gray-500 mb-4">Get started by creating your first parking zone.</p>
+            <h3 className="text-lg font-medium text-gray-900 mb-2">Зоны не найдены</h3>
+            <p className="text-gray-500 mb-4">Начните с создания первой зоны парковки.</p>
             <Button>
               <Plus className="w-4 h-4 mr-2" />
-              Add Zone
+              Добавить зону
             </Button>
           </CardContent>
         </Card>
@@ -78,22 +78,22 @@ export default function Zones() {
               <CardContent>
                 <div className="space-y-3">
                   <div>
-                    <p className="text-sm text-gray-500">Address</p>
+                    <p className="text-sm text-gray-500">Адрес</p>
                     <p className="text-sm font-medium text-gray-900">{zone.address}</p>
                   </div>
                   {zone.description && (
                     <div>
-                      <p className="text-sm text-gray-500">Description</p>
+                      <p className="text-sm text-gray-500">Описание</p>
                       <p className="text-sm text-gray-900">{zone.description}</p>
                     </div>
                   )}
                   <div className="grid grid-cols-2 gap-4 pt-3 border-t border-gray-200">
                     <div>
-                      <p className="text-sm text-gray-500">Capacity</p>
+                      <p className="text-sm text-gray-500">Вместимость</p>
                       <p className="text-lg font-semibold text-gray-900">{zone.totalCapacity}</p>
                     </div>
                     <div>
-                      <p className="text-sm text-gray-500">Hourly Rate</p>
+                      <p className="text-sm text-gray-500">Тариф в час</p>
                       <p className="text-lg font-semibold text-gray-900">
                         {formatCurrency(zone.hourlyRate)}
                       </p>
@@ -105,7 +105,7 @@ export default function Zones() {
                         ? 'bg-green-100 text-green-800' 
                         : 'bg-gray-100 text-gray-800'
                     }`}>
-                      {zone.isActive ? 'Active' : 'Inactive'}
+                      {zone.isActive ? 'Активна' : 'Неактивна'}
                     </span>
                   </div>
                 </div>

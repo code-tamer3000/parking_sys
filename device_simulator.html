@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Симулятор устройств парковки</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .devices-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .device-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease;
+        }
+
+        .device-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .device-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .device-title {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .status-badge {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .status-connected {
+            background: #10b981;
+            color: white;
+        }
+
+        .status-disconnected {
+            background: #ef4444;
+            color: white;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        .btn:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        .log-container {
+            background: #1f2937;
+            color: #10b981;
+            padding: 20px;
+            border-radius: 10px;
+            height: 300px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            margin-top: 20px;
+        }
+
+        .log-entry {
+            margin-bottom: 8px;
+            padding: 5px;
+        }
+
+        .log-entry.error {
+            color: #ef4444;
+        }
+
+        .log-entry.success {
+            color: #10b981;
+        }
+
+        .log-entry.info {
+            color: #3b82f6;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .actions .btn {
+            flex: 1;
+        }
+
+        .info-box {
+            background: #f3f4f6;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 0.9em;
+            color: #6b7280;
+        }
+
+        .info-box strong {
+            color: #374151;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🅿️ Симулятор устройств парковки</h1>
+        
+        <div class="devices-grid">
+            <!-- Sensor Device -->
+            <div class="device-card">
+                <div class="device-header">
+                    <div class="device-title">📡 Датчик</div>
+                    <div id="sensor-status" class="status-badge status-disconnected">Отключен</div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="sensor-code">Код датчика:</label>
+                    <input type="text" id="sensor-code" placeholder="например, SENSOR-C-01" value="SENSOR-C-01">
+                </div>
+                
+                <div class="form-group">
+                    <label for="place-id">ID места:</label>
+                    <input type="number" id="place-id" placeholder="например, 1" value="1" min="1">
+                </div>
+                
+                <div class="actions">
+                    <button id="sensor-connect" class="btn btn-primary">Подключить</button>
+                    <button id="sensor-disconnect" class="btn btn-danger" disabled>Отключить</button>
+                </div>
+                
+                <div class="actions">
+                    <button id="sensor-entry" class="btn btn-primary" disabled>Въезд автомобиля</button>
+                    <button id="sensor-exit" class="btn btn-primary" disabled>Выезд автомобиля</button>
+                </div>
+                
+                <div class="info-box">
+                    <strong>Инструкции:</strong> Подключите датчик, затем симулируйте события въезда/выезда автомобиля.
+                </div>
+            </div>
+
+            <!-- Camera Device -->
+            <div class="device-card">
+                <div class="device-header">
+                    <div class="device-title">📷 Камера</div>
+                    <div id="camera-status" class="status-badge status-disconnected">Отключена</div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="camera-code">Код камеры:</label>
+                    <input type="text" id="camera-code" placeholder="например, CAM-C-01" value="CAM-C-01">
+                </div>
+                
+                <div class="form-group">
+                    <label for="camera-place-id">ID места:</label>
+                    <input type="number" id="camera-place-id" placeholder="например, 1" value="1" min="1">
+                </div>
+                
+                <div class="form-group">
+                    <label for="image-upload">Загрузить изображение:</label>
+                    <input type="file" id="image-upload" accept="image/*" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                    <div id="image-preview" style="margin-top: 10px; display: none;">
+                        <img id="preview-img" src="" alt="Предпросмотр" style="max-width: 100%; max-height: 200px; border: 1px solid #ddd; border-radius: 4px;">
+                        <button id="clear-image" class="btn btn-danger" style="margin-top: 5px; width: 100%;">Очистить изображение</button>
+                    </div>
+                </div>
+                
+                <div class="actions">
+                    <button id="camera-connect" class="btn btn-primary">Подключить</button>
+                    <button id="camera-disconnect" class="btn btn-danger" disabled>Отключить</button>
+                </div>
+                
+                <div class="info-box">
+                    <strong>Инструкции:</strong> Камера будет автоматически отвечать на запросы изображений от сервера.
+                </div>
+            </div>
+        </div>
+
+        <!-- Log Container -->
+        <div class="device-card">
+            <div class="device-header">
+                <div class="device-title">📋 Журнал активности</div>
+                <button id="clear-log" class="btn btn-danger" style="width: auto; padding: 8px 16px;">Очистить журнал</button>
+            </div>
+            <div id="log-container" class="log-container"></div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const SERVER_URL = 'ws://localhost:8000';
+        const API_URL = 'http://localhost:8000/api';
+
+        // State
+        let sensorWs = null;
+        let cameraWs = null;
+        let uploadedImage = null; // Store uploaded image as base64
+
+        // DOM Elements
+        const sensorCodeInput = document.getElementById('sensor-code');
+        const placeIdInput = document.getElementById('place-id');
+        const cameraCodeInput = document.getElementById('camera-code');
+        const cameraPlaceIdInput = document.getElementById('camera-place-id');
+        const imageUploadInput = document.getElementById('image-upload');
+        const imagePreview = document.getElementById('image-preview');
+        const previewImg = document.getElementById('preview-img');
+        const clearImageBtn = document.getElementById('clear-image');
+        const sensorConnectBtn = document.getElementById('sensor-connect');
+        const sensorDisconnectBtn = document.getElementById('sensor-disconnect');
+        const sensorEntryBtn = document.getElementById('sensor-entry');
+        const sensorExitBtn = document.getElementById('sensor-exit');
+        const cameraConnectBtn = document.getElementById('camera-connect');
+        const cameraDisconnectBtn = document.getElementById('camera-disconnect');
+        const sensorStatus = document.getElementById('sensor-status');
+        const cameraStatus = document.getElementById('camera-status');
+        const logContainer = document.getElementById('log-container');
+        const clearLogBtn = document.getElementById('clear-log');
+
+        // Logging function
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${type}`;
+            logEntry.textContent = `[${timestamp}] ${message}`;
+            logContainer.appendChild(logEntry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+
+        // Sensor WebSocket
+        function connectSensor() {
+            const sensorCode = sensorCodeInput.value.trim();
+            const placeId = parseInt(placeIdInput.value);
+
+            if (!sensorCode || !placeId) {
+                log('Пожалуйста, введите код датчика и ID места', 'error');
+                return;
+            }
+
+            const uri = `${SERVER_URL}/ws/sensor/${sensorCode}`;
+            log(`Подключение датчика ${sensorCode}...`, 'info');
+
+            sensorWs = new WebSocket(uri);
+
+            sensorWs.onopen = () => {
+                log(`Датчик ${sensorCode} подключен`, 'success');
+                sensorStatus.textContent = 'Подключен';
+                sensorStatus.className = 'status-badge status-connected';
+                sensorConnectBtn.disabled = true;
+                sensorDisconnectBtn.disabled = false;
+                sensorEntryBtn.disabled = false;
+                sensorExitBtn.disabled = false;
+            };
+
+            sensorWs.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                log(`Датчик получил: ${JSON.stringify(data)}`, 'info');
+            };
+
+            sensorWs.onerror = (error) => {
+                log(`Ошибка датчика: ${error}`, 'error');
+            };
+
+            sensorWs.onclose = () => {
+                log(`Датчик ${sensorCode} отключен`, 'info');
+                sensorStatus.textContent = 'Отключен';
+                sensorStatus.className = 'status-badge status-disconnected';
+                sensorConnectBtn.disabled = false;
+                sensorDisconnectBtn.disabled = true;
+                sensorEntryBtn.disabled = true;
+                sensorExitBtn.disabled = true;
+                sensorWs = null;
+            };
+        }
+
+        function disconnectSensor() {
+            if (sensorWs) {
+                sensorWs.close();
+            }
+        }
+
+        function sendSensorEntry() {
+            if (!sensorWs || sensorWs.readyState !== WebSocket.OPEN) {
+                log('Датчик не подключен', 'error');
+                return;
+            }
+
+            const sensorCode = sensorCodeInput.value.trim();
+            const placeId = parseInt(placeIdInput.value);
+            const message = {
+                sensorCode: sensorCode,
+                placeId: placeId,
+                isOccupied: true,
+                timestamp: new Date().toISOString()
+            };
+
+            sensorWs.send(JSON.stringify(message));
+            log(`Отправлен въезд автомобиля: ${JSON.stringify(message)}`, 'success');
+        }
+
+        function sendSensorExit() {
+            if (!sensorWs || sensorWs.readyState !== WebSocket.OPEN) {
+                log('Датчик не подключен', 'error');
+                return;
+            }
+
+            const sensorCode = sensorCodeInput.value.trim();
+            const placeId = parseInt(placeIdInput.value);
+            const message = {
+                sensorCode: sensorCode,
+                placeId: placeId,
+                isOccupied: false,
+                timestamp: new Date().toISOString()
+            };
+
+            sensorWs.send(JSON.stringify(message));
+            log(`Отправлен выезд автомобиля: ${JSON.stringify(message)}`, 'success');
+        }
+
+        // Camera WebSocket
+        function connectCamera() {
+            const cameraCode = cameraCodeInput.value.trim();
+            const placeId = parseInt(cameraPlaceIdInput.value);
+
+            if (!cameraCode || !placeId) {
+                log('Пожалуйста, введите код камеры и ID места', 'error');
+                return;
+            }
+
+            const uri = `${SERVER_URL}/ws/camera/${cameraCode}`;
+            log(`Подключение камеры ${cameraCode}...`, 'info');
+
+            cameraWs = new WebSocket(uri);
+
+            cameraWs.onopen = () => {
+                log(`Камера ${cameraCode} подключена`, 'success');
+                log(`Состояние WebSocket: ${cameraWs.readyState} (OPEN=1)`, 'info');
+                cameraStatus.textContent = 'Подключена';
+                cameraStatus.className = 'status-badge status-connected';
+                cameraConnectBtn.disabled = true;
+                cameraDisconnectBtn.disabled = false;
+            };
+            
+            cameraWs.onerror = (error) => {
+                log(`❌ Ошибка WebSocket камеры: ${error}`, 'error');
+                console.error('Camera WebSocket error:', error);
+            };
+
+            cameraWs.onmessage = (event) => {
+                try {
+                    log(`📨 RAW сообщение получено камерой: ${event.data.substring(0, 100)}...`, 'info');
+                    
+                    let data;
+                    try {
+                        data = JSON.parse(event.data);
+                    } catch (e) {
+                        log(`❌ Ошибка парсинга JSON: ${e}`, 'error');
+                        return;
+                    }
+                    
+                    // Handle status messages
+                    if (data.type === 'connected' || data.status === 'connected') {
+                        log(`✅ Камера подключена к серверу: place_id=${data.place_id}`, 'success');
+                        return;
+                    }
+                    
+                    log(`📨 Тип сообщения: ${data.type}`, 'info');
+                    
+                    if (data.type === 'ping') {
+                        // Respond to ping immediately
+                        const pong = JSON.stringify({type: 'pong', message: 'Pong from camera'});
+                        cameraWs.send(pong);
+                        log(`🏓 Отправлен понг серверу`, 'success');
+                        return;
+                    }
+                    
+                    if (data.type === 'image_request') {
+                        log(`📷 Камера получила запрос изображения: placeId=${data.placeId}, requestId=${data.requestId}`, 'info');
+                        
+                        // Use uploaded image if available, otherwise generate mock image
+                        let imageData;
+                        if (uploadedImage) {
+                            // Extract base64 data from data URL (remove "data:image/...;base64," prefix)
+                            imageData = uploadedImage.split(',')[1] || uploadedImage;
+                            log(`📤 Используется загруженное изображение (${imageData.length} символов base64)`, 'info');
+                            log(`ℹ️ Номерной знак будет распознан из изображения сервером`, 'info');
+                        } else {
+                            // Generate mock image data (without license plate - server will recognize it or use fallback)
+                            const mockImageData = `Mock image data for ${cameraCode} at ${new Date().toISOString()}`;
+                            imageData = btoa(unescape(encodeURIComponent(mockImageData)));
+                            log(`📤 Используется mock изображение (${imageData.length} символов base64)`, 'info');
+                            log(`⚠️ Внимание: mock изображение не содержит номерной знак. Загрузите реальное изображение для распознавания.`, 'warning');
+                        }
+                        
+                        const response = {
+                            type: 'image_response',
+                            cameraCode: cameraCode,
+                            placeId: data.placeId || data.place_id,
+                            requestId: data.requestId || data.request_id,
+                            imageData: imageData,
+                            timestamp: new Date().toISOString()
+                        };
+                        
+                        const responseJson = JSON.stringify(response);
+                        log(`📤 Подготовлен ответ камеры (${responseJson.length} байт)`, 'info');
+                        
+                        if (cameraWs && cameraWs.readyState === WebSocket.OPEN) {
+                            log(`📤 Отправка ответа серверу...`, 'info');
+                            cameraWs.send(responseJson);
+                            log(`✅ Камера ОТПРАВИЛА изображение`, 'success');
+                            log(`   RequestId: ${response.requestId}, PlaceId: ${response.placeId}`, 'info');
+                            if (uploadedImage) {
+                                log(`   Изображение будет обработано сервером для распознавания номерного знака`, 'info');
+                            }
+                        } else {
+                            log(`❌ Ошибка: WebSocket не открыт! Состояние: ${cameraWs ? cameraWs.readyState : 'null'}`, 'error');
+                        }
+                    } else if (data.type) {
+                        log(`Камера получила неизвестный тип: ${data.type}`, 'warning');
+                    }
+                } catch (error) {
+                    log(`❌ ОШИБКА в обработчике сообщений: ${error.message}`, 'error');
+                    console.error('Camera message handler error:', error);
+                }
+            };
+
+            cameraWs.onerror = (error) => {
+                log(`Ошибка камеры: ${error}`, 'error');
+            };
+
+            cameraWs.onclose = () => {
+                log(`Камера ${cameraCode} отключена`, 'info');
+                cameraStatus.textContent = 'Отключена';
+                cameraStatus.className = 'status-badge status-disconnected';
+                cameraConnectBtn.disabled = false;
+                cameraDisconnectBtn.disabled = true;
+                cameraWs = null;
+            };
+        }
+
+        function disconnectCamera() {
+            if (cameraWs) {
+                cameraWs.close();
+            }
+        }
+
+        // Event Listeners
+        sensorConnectBtn.addEventListener('click', connectSensor);
+        sensorDisconnectBtn.addEventListener('click', disconnectSensor);
+        sensorEntryBtn.addEventListener('click', sendSensorEntry);
+        sensorExitBtn.addEventListener('click', sendSensorExit);
+        cameraConnectBtn.addEventListener('click', connectCamera);
+        cameraDisconnectBtn.addEventListener('click', disconnectCamera);
+        clearLogBtn.addEventListener('click', () => {
+            logContainer.innerHTML = '';
+            log('Журнал очищен', 'info');
+        });
+
+        // Handle image upload
+        imageUploadInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                if (!file.type.startsWith('image/')) {
+                    log('Пожалуйста, выберите файл изображения', 'error');
+                    return;
+                }
+                
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    uploadedImage = event.target.result; // This is base64 data URL
+                    previewImg.src = uploadedImage;
+                    imagePreview.style.display = 'block';
+                    log(`Изображение загружено: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`, 'success');
+                };
+                reader.onerror = function() {
+                    log('Ошибка чтения файла изображения', 'error');
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Clear uploaded image
+        clearImageBtn.addEventListener('click', function() {
+            uploadedImage = null;
+            imageUploadInput.value = '';
+            previewImg.src = '';
+            imagePreview.style.display = 'none';
+            log('Изображение очищено', 'info');
+        });
+
+        // Initialize
+        log('Симулятор устройств инициализирован', 'success');
+        log('Убедитесь, что сервер FastAPI запущен на http://localhost:8000', 'info');
+    </script>
+</body>
+</html>
+

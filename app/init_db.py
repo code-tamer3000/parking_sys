@@ -1,12 +1,20 @@
 """
 Database initialization script with seed data
 """
+import sys
+import os
+from pathlib import Path
+
+# Add parent directory to path to allow imports
+project_root = Path(__file__).parent.parent
+sys.path.insert(0, str(project_root))
+
 import bcrypt
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal, engine, Base
 from app.models import (
-    User, Car, UserCar, ParkingZone, ParkingPlace, Sensor, Camera,
+    User, Car, UserCar, ParkingZone, ParkingPlace, Sensor, Camera, ParkingEvent, Payment,
     Role, PlaceType, DeviceStatus
 )
 
@@ -16,26 +24,35 @@ def hash_password(password: str) -> str:
 
 
 def init_db():
-    """Initialize database with seed data"""
+    """Инициализация базы данных с тестовыми данными на русском языке"""
     # Create all tables
     Base.metadata.create_all(bind=engine)
     
     db = SessionLocal()
     
     try:
-        # Check if data already exists
-        if db.query(User).first():
-            print("Database already initialized. Skipping seed data.")
-            return
+        # Удаляем все существующие данные
+        print("Удаление существующих данных...")
+        db.query(UserCar).delete()
+        db.query(ParkingEvent).delete()
+        db.query(Payment).delete()
+        db.query(Sensor).delete()
+        db.query(Camera).delete()
+        db.query(ParkingPlace).delete()
+        db.query(ParkingZone).delete()
+        db.query(Car).delete()
+        db.query(User).delete()
+        db.commit()
+        print("Существующие данные удалены.")
         
-        # Create users
+        # Создание пользователей (логины на английском)
         admin = User(
             username="admin",
             email="admin@parking.com",
             password=hash_password("admin123"),
-            firstName="Admin",
-            lastName="User",
-            phoneNumber="+1234567890",
+            firstName="Администратор",
+            lastName="Системы",
+            phoneNumber="+79991234567",
             role=Role.ADMIN
         )
         
@@ -43,29 +60,29 @@ def init_db():
             username="operator",
             email="operator@parking.com",
             password=hash_password("operator123"),
-            firstName="Operator",
-            lastName="User",
-            phoneNumber="+1234567891",
+            firstName="Оператор",
+            lastName="Парковки",
+            phoneNumber="+79991234568",
             role=Role.OPERATOR
         )
         
         client1 = User(
             username="client1",
-            email="client1@parking.com",
+            email="ivanov@mail.ru",
             password=hash_password("client123"),
-            firstName="John",
-            lastName="Doe",
-            phoneNumber="+1234567892",
+            firstName="Иван",
+            lastName="Иванов",
+            phoneNumber="+79991234569",
             role=Role.CLIENT
         )
         
         client2 = User(
             username="client2",
-            email="client2@parking.com",
+            email="petrova@mail.ru",
             password=hash_password("client123"),
-            firstName="Jane",
-            lastName="Smith",
-            phoneNumber="+1234567893",
+            firstName="Мария",
+            lastName="Петрова",
+            phoneNumber="+79991234570",
             role=Role.CLIENT
         )
         
@@ -76,28 +93,28 @@ def init_db():
         db.refresh(client1)
         db.refresh(client2)
         
-        # Create cars
+        # Создание автомобилей (все поля кроме цвета на английском)
         car1 = Car(
-            licensePlate="AB123CD",
-            make="Toyota",
-            model="Camry",
-            color="Blue",
+            licensePlate="A123BC777",
+            make="Lada",
+            model="Granta",
+            color="Белый",
             year=2020
         )
         
         car2 = Car(
-            licensePlate="XY789ZW",
-            make="Honda",
-            model="Civic",
-            color="Red",
+            licensePlate="B456DE777",
+            make="Toyota",
+            model="Camry",
+            color="Черный",
             year=2021
         )
         
         car3 = Car(
-            licensePlate="CD456EF",
-            make="Ford",
-            model="Focus",
-            color="White",
+            licensePlate="E789FG777",
+            make="Hyundai",
+            model="Solaris",
+            color="Серый",
             year=2019
         )
         
@@ -129,21 +146,21 @@ def init_db():
         db.add_all([user_car1, user_car2, user_car3])
         db.commit()
         
-        # Create parking zones
+        # Создание зон парковки
         zone1 = ParkingZone(
-            name="Downtown Parking",
-            address="123 Main Street",
-            description="Central parking zone in downtown area",
+            name="Парковка Центральная",
+            address="г. Москва, ул. Тверская, д. 1",
+            description="Центральная парковочная зона в центре города",
             totalCapacity=50,
-            hourlyRate=5.00
+            hourlyRate=150.00  # 150 рублей в час
         )
         
         zone2 = ParkingZone(
-            name="Shopping Mall Parking",
-            address="456 Commerce Avenue",
-            description="Parking zone near shopping mall",
+            name="Парковка Торговый Центр",
+            address="г. Москва, пр-т Мира, д. 100",
+            description="Парковочная зона рядом с торговым центром",
             totalCapacity=100,
-            hourlyRate=3.50
+            hourlyRate=100.00  # 100 рублей в час
         )
         
         db.add_all([zone1, zone2])
@@ -151,12 +168,12 @@ def init_db():
         db.refresh(zone1)
         db.refresh(zone2)
         
-        # Create parking places for zone1
+        # Создание парковочных мест для зоны 1
         places_zone1 = []
-        for i in range(1, 6):  # Create 5 places
+        for i in range(1, 6):  # Создать 5 мест
             place = ParkingPlace(
                 zoneId=zone1.id,
-                placeNumber=f"Z1-P{i:02d}",
+                placeNumber=f"C-{i:02d}",
                 placeType=PlaceType.STANDARD if i <= 4 else PlaceType.HANDICAP,
                 isHandicapAccessible=(i == 5)
             )
@@ -165,12 +182,12 @@ def init_db():
         db.add_all(places_zone1)
         db.commit()
         
-        # Create parking places for zone2
+        # Создание парковочных мест для зоны 2
         places_zone2 = []
-        for i in range(1, 6):  # Create 5 places
+        for i in range(1, 6):  # Создать 5 мест
             place = ParkingPlace(
                 zoneId=zone2.id,
-                placeNumber=f"Z2-P{i:02d}",
+                placeNumber=f"M-{i:02d}",
                 placeType=PlaceType.STANDARD if i <= 3 else PlaceType.PREMIUM,
             )
             places_zone2.append(place)
@@ -178,7 +195,7 @@ def init_db():
         db.add_all(places_zone2)
         db.commit()
         
-        # Create sensors and cameras for places
+        # Создание датчиков и камер для мест (все неактивны по умолчанию)
         all_places = places_zone1 + places_zone2
         
         for i, place in enumerate(all_places):
@@ -188,14 +205,14 @@ def init_db():
                 placeId=place.id,
                 sensorCode=f"SENSOR-{place.placeNumber}",
                 sensorType="Ultrasonic",
-                status=DeviceStatus.INACTIVE  # Default to INACTIVE, becomes ACTIVE when WebSocket connects
+                status=DeviceStatus.INACTIVE  # Неактивен по умолчанию, активируется только через WebSocket
             )
             
             camera = Camera(
                 placeId=place.id,
                 cameraCode=f"CAM-{place.placeNumber}",
                 cameraType="IP Camera",
-                status=DeviceStatus.INACTIVE,  # Default to INACTIVE, becomes ACTIVE when WebSocket connects
+                status=DeviceStatus.INACTIVE,  # Неактивна по умолчанию, активируется только через WebSocket
                 ipAddress=f"192.168.1.{100 + i}"
             )
             
@@ -204,14 +221,14 @@ def init_db():
         
         db.commit()
         
-        print("Database initialized successfully!")
-        print(f"Created:")
-        print(f"  - 4 users (admin, operator, 2 clients)")
-        print(f"  - 3 cars")
-        print(f"  - 2 parking zones")
-        print(f"  - 10 parking places")
-        print(f"  - 10 sensors")
-        print(f"  - 10 cameras")
+        print("База данных успешно инициализирована!")
+        print(f"Создано:")
+        print(f"  - 4 пользователя (админ, оператор, 2 клиента)")
+        print(f"  - 3 автомобиля")
+        print(f"  - 2 зоны парковки")
+        print(f"  - 10 парковочных мест")
+        print(f"  - 10 датчиков (все неактивны)")
+        print(f"  - 10 камер (все неактивны)")
         
     except Exception as e:
         print(f"Error initializing database: {e}")

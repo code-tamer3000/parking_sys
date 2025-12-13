@@ -1,5 +1,7 @@
+from __future__ import annotations
+
 from pydantic import BaseModel, EmailStr, Field
-from typing import Optional, List
+from typing import Optional, List, TYPE_CHECKING
 from datetime import datetime
 from decimal import Decimal
 
@@ -30,8 +32,10 @@ class UserUpdate(BaseModel):
 class UserResponse(UserBase):
     id: int
     isActive: bool
+    isOnline: Optional[bool] = False  # Real-time online status
     createdAt: datetime
     updatedAt: datetime
+    cars: Optional[List["CarResponse"]] = []  # List of user's cars
     
     class Config:
         from_attributes = True
@@ -130,6 +134,13 @@ class ParkingPlaceResponse(ParkingPlaceBase):
     class Config:
         from_attributes = True
 
+class ParkingPlaceWithDevicesResponse(ParkingPlaceResponse):
+    sensor: Optional["SensorResponse"] = None
+    camera: Optional["CameraResponse"] = None
+    
+    class Config:
+        from_attributes = True
+
 # Sensor Schemas
 class SensorBase(BaseModel):
     placeId: int
@@ -203,6 +214,10 @@ class ParkingEventResponse(ParkingEventBase):
     duration: Optional[int]
     createdAt: datetime
     updatedAt: datetime
+    # Additional fields from relationships
+    userName: Optional[str] = None  # firstName + lastName
+    carLicensePlate: Optional[str] = None
+    zoneName: Optional[str] = None
     
     class Config:
         from_attributes = True
@@ -249,4 +264,13 @@ class CameraImageResponse(BaseModel):
     requestId: str
     imageData: str  # Base64 encoded image
     timestamp: datetime
+
+# Resolve forward references - this ensures Pydantic can resolve the forward references
+# after all model classes are defined
+if not TYPE_CHECKING:
+    import sys
+    # Rebuild models with forward references at runtime using module globals
+    current_module = sys.modules[__name__]
+    ParkingPlaceWithDevicesResponse.model_rebuild(_types_namespace=vars(current_module))
+    UserResponse.model_rebuild(_types_namespace=vars(current_module))
 

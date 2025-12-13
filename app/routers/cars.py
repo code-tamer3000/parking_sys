@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import List
 
 from app.database import get_db
@@ -85,9 +85,14 @@ def create_user_car(user_car: UserCarCreate, db: Session = Depends(get_db)):
     return db_user_car
 
 
-@router.get("/user-cars/{user_id}", response_model=List[UserCarResponse])
+@router.get("/user-cars/{user_id}", response_model=List[CarResponse])
 def get_user_cars(user_id: int, db: Session = Depends(get_db)):
     """Get all cars for a user"""
-    user_cars = db.query(UserCar).filter(UserCar.userId == user_id).all()
-    return user_cars
+    user_cars = db.query(UserCar).options(
+        joinedload(UserCar.car)
+    ).filter(UserCar.userId == user_id).all()
+    
+    # Extract Car objects from UserCar relationships
+    cars = [user_car.car for user_car in user_cars if user_car.car]
+    return cars
 

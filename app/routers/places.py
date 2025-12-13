@@ -3,8 +3,8 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from app.database import get_db
-from app.models import ParkingPlace
-from app.schemas import ParkingPlaceCreate, ParkingPlaceUpdate, ParkingPlaceResponse
+from app.models import ParkingPlace, ParkingEvent
+from app.schemas import ParkingPlaceCreate, ParkingPlaceUpdate, ParkingPlaceResponse, ParkingPlaceWithDevicesResponse
 
 router = APIRouter()
 
@@ -26,6 +26,36 @@ def read_places(skip: int = 0, limit: int = 100, zone_id: int = None, db: Sessio
     if zone_id:
         query = query.filter(ParkingPlace.zoneId == zone_id)
     places = query.offset(skip).limit(limit).all()
+    
+    # Check for active events to determine occupancy (not using isReserved anymore)
+    for place in places:
+        active_event = db.query(ParkingEvent).filter(
+            ParkingEvent.placeId == place.id,
+            ParkingEvent.exitTime.is_(None)
+        ).first()
+        # Set isReserved based on active events for backward compatibility with frontend
+        place.isReserved = active_event is not None
+    
+    return places
+
+
+@router.get("/with-devices/", response_model=List[ParkingPlaceWithDevicesResponse])
+def read_places_with_devices(skip: int = 0, limit: int = 100, zone_id: int = None, db: Session = Depends(get_db)):
+    """Get all parking places with sensor and camera information"""
+    query = db.query(ParkingPlace)
+    if zone_id:
+        query = query.filter(ParkingPlace.zoneId == zone_id)
+    places = query.offset(skip).limit(limit).all()
+    
+    # Check for active events to determine occupancy (not using isReserved anymore)
+    for place in places:
+        active_event = db.query(ParkingEvent).filter(
+            ParkingEvent.placeId == place.id,
+            ParkingEvent.exitTime.is_(None)
+        ).first()
+        # Set isReserved based on active events for backward compatibility with frontend
+        place.isReserved = active_event is not None
+    
     return places
 
 

@@ -35,6 +35,7 @@ class PaymentStatus(str, enum.Enum):
     PAID = "PAID"
     FAILED = "FAILED"
     REFUNDED = "REFUNDED"
+    CANCELLED = "CANCELLED"
 
 class PaymentMethod(str, enum.Enum):
     CASH = "CASH"
