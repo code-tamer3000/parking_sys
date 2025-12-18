@@ -118,11 +118,20 @@ def init_db():
             year=2019
         )
         
-        db.add_all([car1, car2, car3])
+        car4 = Car(
+            licensePlate="H3860E76",
+            make="Lada",
+            model="VAZ2109",
+            color=None,
+            year=None
+        )
+        
+        db.add_all([car1, car2, car3, car4])
         db.commit()
         db.refresh(car1)
         db.refresh(car2)
         db.refresh(car3)
+        db.refresh(car4)
         
         # Associate cars with users
         user_car1 = UserCar(
@@ -137,13 +146,19 @@ def init_db():
             isPrimary=False
         )
         
+        user_car4 = UserCar(
+            userId=client1.id,
+            carId=car4.id,
+            isPrimary=False
+        )
+        
         user_car3 = UserCar(
             userId=client2.id,
             carId=car3.id,
             isPrimary=True
         )
         
-        db.add_all([user_car1, user_car2, user_car3])
+        db.add_all([user_car1, user_car2, user_car4, user_car3])
         db.commit()
         
         # Создание зон парковки
@@ -224,7 +239,7 @@ def init_db():
         print("База данных успешно инициализирована!")
         print(f"Создано:")
         print(f"  - 4 пользователя (админ, оператор, 2 клиента)")
-        print(f"  - 3 автомобиля")
+        print(f"  - 4 автомобиля")
         print(f"  - 2 зоны парковки")
         print(f"  - 10 парковочных мест")
         print(f"  - 10 датчиков (все неактивны)")

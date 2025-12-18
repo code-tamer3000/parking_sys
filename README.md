@@ -472,6 +472,12 @@ python -m venv venv
 venv\Scripts\activate.bat
 ```
 
+```bash
+# macOS / Linux
+python3 -m venv venv
+source venv/bin/activate
+```
+
 1. Install Python dependencies:
 ```powershell
 # Windows PowerShell/CMD (with venv activated)
@@ -481,12 +487,28 @@ pip install -r requirements.txt
 python -m pip install -r requirements.txt
 ```
 
+```bash
+# macOS / Linux (with venv activated)
+pip install -r requirements.txt
+
+# Or if pip is not in PATH:
+python3 -m pip install -r requirements.txt
+```
+
 **For CUDA support (optional):**
 ```powershell
-# Uninstall CPU version
+# Windows - Uninstall CPU version
 pip uninstall torch torchvision
 
-# Install CUDA version (CUDA 12.1)
+# Windows - Install CUDA version (CUDA 12.1)
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+```
+
+```bash
+# macOS / Linux - Uninstall CPU version
+pip uninstall torch torchvision
+
+# macOS / Linux - Install CUDA version (CUDA 12.1)
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
 ```
 
@@ -499,15 +521,32 @@ python -m app.init_db
 py -m app.init_db
 ```
 
+```bash
+# macOS / Linux
+python3 -m app.init_db
+```
+
 ### Frontend Setup
 
 1. Navigate to the frontend directory:
 ```powershell
+# Windows PowerShell/CMD
+cd frontend
+```
+
+```bash
+# macOS / Linux
 cd frontend
 ```
 
 2. Install dependencies:
 ```powershell
+# Windows PowerShell/CMD
+npm install
+```
+
+```bash
+# macOS / Linux
 npm install
 ```
 
@@ -518,12 +557,20 @@ npm install
 ### Backend
 
 Start the FastAPI server:
-```bash
+```powershell
 # Windows PowerShell/CMD
 uvicorn main:app --reload
 
 # Or if uvicorn is not in PATH:
 python -m uvicorn main:app --reload
+```
+
+```bash
+# macOS / Linux
+uvicorn main:app --reload
+
+# Or if uvicorn is not in PATH:
+python3 -m uvicorn main:app --reload
 ```
 
 The API will be available at:
@@ -536,6 +583,13 @@ The API will be available at:
 
 Start the development server:
 ```powershell
+# Windows PowerShell/CMD
+cd frontend
+npm run dev
+```
+
+```bash
+# macOS / Linux
 cd frontend
 npm run dev
 ```
@@ -552,6 +606,11 @@ python mock_client.py
 
 # Or if using Python launcher:
 py mock_client.py
+```
+
+```bash
+# macOS / Linux
+python3 mock_client.py
 ```
 
 This will simulate:
@@ -1026,10 +1085,11 @@ The initialization script (`app/init_db.py`) creates:
   - Client 1 (username: `client1`, password: `client123`)
   - Client 2 (username: `client2`, password: `client123`)
 
-- **3 Cars:**
-  - License plate: `AB123CD`
-  - License plate: `XY789ZW`
-  - License plate: `CD456EF`
+- **4 Cars:**
+  - License plate: `A123BC777` (Lada Granta) - assigned to Client 1 (primary)
+  - License plate: `B456DE777` (Toyota Camry) - assigned to Client 1
+  - License plate: `E789FG777` (Hyundai Solaris) - assigned to Client 2 (primary)
+  - License plate: `H3860E76` (Lada VAZ2109) - assigned to Client 1
 
 - **2 Parking Zones:**
   - Zone 1: "Центральная парковка"
